@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DARE. — Virtual Closet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  html, body { margin: 0; padding: 0; background: #f0eee9; font-family: 'DM Sans', system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="shared.jsx"></script>
+<script type="text/babel" src="dare.jsx"></script>
+<script type="text/babel" src="dare-screens.jsx"></script>
+<script type="text/babel" src="dare-onboarding.jsx"></script>
+<script type="text/babel" src="variants.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "themeName": "paper",
+  "voiceKey": "playful",
+  "startingDare": "o01",
+  "onboarded": true,
+  "subscriber": false
+}/*EDITMODE-END*/;
+
+function Root() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const theme = THEMES[t.themeName] || THEMES.paper;
+  const voice = VOICES[t.voiceKey] || VOICES.playful;
+
+  return (
+    <>
+      <DesignCanvas>
+
+        {/* ───── Section 1: Hero — Main interactive prototype + manifesto ───── */}
+        <DCSection id="hero"
+          title="DARE."
+          subtitle="A virtual closet that hands you a daily creative dare from clothes you already own. Tap any item, see other ways to meet the dare, plan the week.">
+
+          <DCArtboard id="prototype" label="Interactive prototype · iPhone" width={402} height={874}>
+            <IOSDevice width={402} height={874}>
+              <DareApp theme={theme} voice={voice} startOnboarded={t.onboarded} subscriber={t.subscriber} />
+            </IOSDevice>
+          </DCArtboard>
+
+          {/* Manifesto card */}
+          <DCArtboard id="manifesto" label="The idea" width={360} height={560}>
+            <div style={{
+              background: theme.bg, color: theme.ink, height: '100%',
+              padding: '36px 28px', boxSizing: 'border-box',
+              fontFamily: 'DM Sans, sans-serif', display: 'flex', flexDirection: 'column',
+            }}>
+              <Wordmark theme={theme} size={22} />
+              <div style={{
+                marginTop: 24,
+                fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontSize: 30, color: theme.ink, lineHeight: 1.1,
+                textWrap: 'pretty',
+              }}>A daily creative dare, from the clothes you already own.</div>
+              <div style={{
+                marginTop: 14, fontFamily: 'DM Sans, sans-serif',
+                fontSize: 12.5, color: theme.muted, lineHeight: 1.55,
+              }}>
+                Every other app helps you organize and optimize. DARE hands you a creative
+                challenge instead: <em>silk where you'd put cotton, black on black undone by
+                one object, a color you only wear once a year.</em> Then it shows you exactly
+                how to do it from what you own.
+              </div>
+              <div style={{
+                marginTop: 16, fontFamily: 'DM Sans, sans-serif',
+                fontSize: 12.5, color: theme.muted, lineHeight: 1.55,
+              }}>
+                Not a stylist. An editor. The challenge is the product.
+              </div>
+              <div style={{ flex: 1 }}></div>
+              <div style={{
+                marginTop: 20, paddingTop: 16,
+                borderTop: `0.5px solid ${theme.rule}`,
+                display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12,
+              }}>
+                {[
+                  ['100', 'dares / year'],
+                  ['0', 'purchases'],
+                  ['18', 'pieces owned'],
+                  ['265', 'still untried'],
+                ].map(([n, l]) => (
+                  <div key={l}>
+                    <div style={{
+                      fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                      fontSize: 26, color: theme.ink, lineHeight: 1,
+                    }}>{n}</div>
+                    <div style={{ marginTop: 2 }}>
+                      <MonoCap color={theme.muted} size={8}>{l.toUpperCase()}</MonoCap>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 2: Onboarding — every category, both paths ───── */}
+        <DCSection id="onboarding"
+          title="Onboarding · both paths in every category"
+          subtitle="Pick a mode at welcome. Inside each category, you can both tick basics from the list AND photograph specific pieces with character. No either/or.">
+
+          <DCArtboard id="onboard-welcome" label="Mode picker · welcome" width={402} height={780}>
+            <IOSDevice width={402} height={780}>
+              <OnboardingWelcome theme={THEMES.paper} onPick={() => {}} onSkipForDemo={() => {}} />
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="onboard-tops" label="Tops · checklist leads + photo drawer" width={402} height={840}>
+            <IOSDevice width={402} height={840}>
+              <ChecklistStepDemo theme={THEMES.paper} />
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="onboard-shoes" label="Shoes · photos lead + checklist below" width={402} height={840}>
+            <IOSDevice width={402} height={840}>
+              <PhotoStepDemo theme={THEMES.paper} />
+            </IOSDevice>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 3: Today's Dare — visualization variants ───── */}
+        <DCSection id="dare-viz"
+          title="Today's Dare · visualization options"
+          subtitle="Four ways to show the dare + outfit. Hero uses flat-lay. Pick the direction; we'll commit one as the default.">
+
+          <DCArtboard id="viz-flatlay" label="A · Flat-lay (default)" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper}
+              outfit={OUTFITS[0]}
+              voice={VOICES.playful}
+              badge="A · FLAT-LAY"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="viz-polaroid" label="B · Polaroid stack" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper}
+              outfit={OUTFITS[1]}
+              voice={VOICES.playful}
+              badge="B · POLAROID"
+              Visualization={PolaroidStack}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="viz-collage" label="C · Mood collage" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper}
+              outfit={OUTFITS[3]}
+              voice={VOICES.playful}
+              badge="C · COLLAGE"
+              Visualization={MoodCollage}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="viz-mannequin" label="D · Body-order stack" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper}
+              outfit={OUTFITS[4]}
+              voice={VOICES.playful}
+              badge="D · STACK"
+              Visualization={MannequinStack}
+            />
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 4: Voice variants ───── */}
+        <DCSection id="voice"
+          title="Stylist voice · three registers"
+          subtitle="Same dare, same outfit, three different relationships with the user. Try the toggle in Tweaks on the hero.">
+
+          <DCArtboard id="voice-playful" label="Playful · conspiratorial" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper} outfit={OUTFITS[1]} voice={VOICES.playful} badge="PLAYFUL"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="voice-soft" label="Soft · gentle" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper} outfit={OUTFITS[1]} voice={VOICES.soft} badge="SOFT"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="voice-bold" label="Bold · provocative" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper} outfit={OUTFITS[1]} voice={VOICES.bold} badge="BOLD"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 5: Brand personality variants ───── */}
+        <DCSection id="brand"
+          title="Brand personality · palette explorations"
+          subtitle="Three palettes for the same hero screen. Switchable from Tweaks on the main prototype.">
+
+          <DCArtboard id="brand-paper" label="Paper · cream + ink + brick" width={340} height={640}>
+            <DareCard
+              theme={THEMES.paper} outfit={OUTFITS[0]} voice={VOICES.playful} badge="PAPER"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="brand-noir" label="Noir · ink + bone + brass" width={340} height={640}>
+            <DareCard
+              theme={THEMES.noir} outfit={OUTFITS[3]} voice={VOICES.playful} badge="NOIR"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+
+          <DCArtboard id="brand-earth" label="Earth · sand + clay + sage" width={340} height={640}>
+            <DareCard
+              theme={THEMES.earth} outfit={OUTFITS[2]} voice={VOICES.playful} badge="EARTH"
+              Visualization={({ outfit, theme }) => <FlatLay outfit={outfit} theme={theme} size="large" />}
+            />
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 6: Monetization — Special Issues newsstand ───── */}
+        <DCSection id="monetize"
+          title="Monetization · the newsstand"
+          subtitle="Free daily dare forever. Subscriber edition + themed Special Issues. No commerce. No ads. The challenge is the product.">
+
+          <DCArtboard id="issues-screen" label="Special Issues · in-app" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <LooksScreen theme={THEMES.paper} onNav={() => {}} subscriber={false} onSubscribe={() => {}} />
+                <BottomNav current="looks" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="issues-covers" label="Covers · standalone" width={500} height={760}>
+            <div style={{
+              background: '#F2EDE3', height: '100%', padding: '32px 24px',
+              fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+            }}>
+              <MonoCap color="rgba(26,23,21,0.55)" size={9}>NO. 47 · ON THE NEWSSTAND</MonoCap>
+              <EditorialHeadline size={28} color="#1A1715" style={{ marginTop: 6 }}>
+                Special Issues.
+              </EditorialHeadline>
+              <div style={{
+                marginTop: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14,
+              }}>
+                {SPECIAL_ISSUES.slice(0, 4).map(iss => (
+                  <IssueCover key={iss.id} issue={iss} theme={THEMES.paper} subscriber={false} />
+                ))}
+              </div>
+              <div style={{
+                marginTop: 20, paddingTop: 14, borderTop: '0.5px solid rgba(26,23,21,0.15)',
+                fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontSize: 14, color: 'rgba(26,23,21,0.55)', lineHeight: 1.4,
+              }}>
+                Subscribers ($4/mo) get every issue, present and past. Non-subscribers can buy individual issues ($3–6) like collectible magazines. Gifting works.
+              </div>
+            </div>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ───── Section 7: Individual screen close-ups ───── */}
+        <DCSection id="screens"
+          title="Screens, on their own"
+          subtitle="The interactive prototype is fully navigable. These are isolated close-ups for review.">
+
+          <DCArtboard id="s-today" label="Today's Dare" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <TodayScreen theme={THEMES.paper} voice={VOICES.playful}
+                  outfit={OUTFITS[0]} nextDare={() => {}} onNav={() => {}} subscriber={false} />
+                <BottomNav current="today" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="s-closet" label="Closet" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <ClosetScreen theme={THEMES.paper} onNav={() => {}} />
+                <BottomNav current="closet" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="s-item" label="Item detail" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <ItemScreen theme={THEMES.paper} itemId="i05" onNav={() => {}} />
+                <BottomNav current="closet" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="s-looks" label="Lookbook" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <LooksScreen theme={THEMES.paper} onNav={() => {}} subscriber={true} onSubscribe={() => {}} />
+                <BottomNav current="looks" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="s-plan" label="Plan · the week" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <PlanScreen theme={THEMES.paper} onNav={() => {}} />
+                <BottomNav current="plan" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+
+          <DCArtboard id="s-add" label="Add (photo path)" width={402} height={760}>
+            <IOSDevice width={402} height={760}>
+              <div style={{ height: '100%', position: 'relative' }}>
+                <AddScreen theme={THEMES.paper} onNav={() => {}} />
+                <BottomNav current="closet" onNav={() => {}} theme={THEMES.paper} />
+              </div>
+            </IOSDevice>
+          </DCArtboard>
+        </DCSection>
+
+      </DesignCanvas>
+
+      <TweaksPanel title="Tweaks">
+        <TweakSection label="Brand personality" />
+        <TweakRadio
+          label="Palette"
+          value={t.themeName}
+          options={['paper', 'noir', 'earth']}
+          onChange={(v) => setTweak('themeName', v)}
+        />
+        <TweakSection label="Stylist voice" />
+        <TweakRadio
+          label="Voice"
+          value={t.voiceKey}
+          options={['playful', 'soft', 'bold']}
+          onChange={(v) => setTweak('voiceKey', v)}
+        />
+        <TweakSection label="State" />
+        <TweakToggle
+          label="Onboarded"
+          value={t.onboarded}
+          onChange={(v) => setTweak('onboarded', v)}
+        />
+        <TweakToggle
+          label="Subscriber"
+          value={t.subscriber}
+          onChange={(v) => setTweak('subscriber', v)}
+        />
+        <TweakSection label="Starting dare" />
+        <TweakSelect
+          label="Today's dare"
+          value={t.startingDare}
+          options={OUTFITS.map(o => ({ value: o.id, label: o.dare.slice(0, 36) + (o.dare.length > 36 ? '…' : '') }))}
+          onChange={(v) => setTweak('startingDare', v)}
+        />
+      </TweaksPanel>
+    </>
+  );
+}
+
+// ─── Standalone demo wrappers for canvas artboards ─────────────────────────
+// Each demo shows a single category step pre-populated with sample state,
+// so reviewers can see the hybrid checklist+photo layout in context.
+function CategoryStepDemo({ theme, catId, picked, snapped, photoLeads, activeItem }) {
+  const [p, setP] = useState(picked);
+  const [s, setS] = useState(snapped);
+  const [a, setA] = useState(activeItem || null);
+  const cat = CHECKLIST_CATEGORIES.find(c => c.id === catId);
+  const step = CHECKLIST_CATEGORIES.indexOf(cat);
+  const total = CHECKLIST_CATEGORIES.length;
+  const captured = Object.values(p).reduce((n, m) => n + Object.keys(m).length, 0) +
+                   Object.values(s).reduce((n, l) => n + l.length, 0);
+
+  const checklistEl = (
+    <ChecklistSection theme={theme} cat={cat}
+      picked={p} setPicked={setP} activeItem={a} setActiveItem={setA} />
+  );
+  const photoEl = (
+    <PhotoSection theme={theme} cat={cat}
+      snapped={s} setSnapped={setS} defaultExpanded={photoLeads} />
+  );
+
+  return (
+    <PageShell theme={theme} pad="0 22px">
+      <div style={{
+        paddingTop: 48, paddingBottom: 8,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      }}>
+        <Wordmark theme={theme} size={18} />
+        <MonoCap color={theme.muted} size={9}>{step + 1} / {total} · {captured} PIECES</MonoCap>
+      </div>
+      <div style={{ display: 'flex', gap: 3, marginTop: 8 }}>
+        {CHECKLIST_CATEGORIES.map((_, i) => (
+          <div key={i} style={{ flex: 1, height: 2, background: i <= step ? theme.accent : theme.rule }} />
+        ))}
+      </div>
+      <div style={{ marginTop: 18 }}>
+        <MonoCap color={theme.accent} size={9}>{cat.label.toUpperCase()}</MonoCap>
+        <EditorialHeadline size={32} color={theme.ink} style={{ marginTop: 6 }}>
+          Any {cat.label.toLowerCase()}?
+        </EditorialHeadline>
+        <div style={{ marginTop: 6, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: theme.muted, lineHeight: 1.4 }}>
+          Tick what you own from the list. Photograph anything that wants its own picture.
+        </div>
+      </div>
+      <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {photoLeads
+          ? <>{photoEl}<div style={{ paddingTop: 18, borderTop: `0.5px solid ${theme.rule}` }}>{checklistEl}</div></>
+          : <>{checklistEl}<div style={{ paddingTop: 18, borderTop: `0.5px solid ${theme.rule}` }}>{photoEl}</div></>}
+      </div>
+    </PageShell>
+  );
+}
+
+function ChecklistStepDemo({ theme }) {
+  return <CategoryStepDemo theme={theme} catId="tops"
+    picked={{ tops: { 'White tee': '#F0EBDD', 'Cream silk camisole': '#EBE3D2', 'Sage button-down': '#A8B098' } }}
+    snapped={{ tops: [{ name: 'Vintage band tee', swatch: '#26221F' }] }}
+    photoLeads={false}
+    activeItem={{ cat: 'tops', name: 'Sage button-down' }}
+  />;
+}
+
+function PhotoStepDemo({ theme }) {
+  return <CategoryStepDemo theme={theme} catId="shoes"
+    picked={{ shoes: { 'White leather sneaker': '#EEEAE0' } }}
+    snapped={{ shoes: [
+      { name: 'Cognac ankle boot', swatch: '#8C5A35' },
+      { name: 'Black mary jane',   swatch: '#1A1715' },
+      { name: 'Heeled mule',       swatch: '#9A6E58' },
+    ] }}
+    photoLeads={true}
+  />;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+</script>
+</body>
+</html>

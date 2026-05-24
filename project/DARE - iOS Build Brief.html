@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DARE. — iOS Build Brief · for SwiftUI + Supabase</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  html, body { margin: 0; padding: 0; background: #F2EDE3; font-family: 'DM Sans', system-ui, sans-serif; color: #1A1715; }
+  * { box-sizing: border-box; }
+  .page { max-width: 960px; margin: 0 auto; padding: 0 36px 80px; }
+  @media (max-width: 720px) { .page { padding: 0 22px 60px; } }
+  pre, code { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  pre.code {
+    background: #1A1715; color: #F2EDE3;
+    padding: 16px 18px; border-radius: 4px;
+    font-size: 11px; line-height: 1.55;
+    overflow-x: auto; margin: 8px 0;
+    white-space: pre;
+  }
+  pre.code .k { color: #D9A55C; }      /* keyword (accent brass) */
+  pre.code .s { color: #A8B098; }      /* string */
+  pre.code .c { color: #B89674; opacity: 0.8; } /* comment */
+  pre.code .n { color: #E8DEC6; }      /* name */
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="shared.jsx"></script>
+<script type="text/babel" src="dare.jsx"></script>
+
+<script type="text/babel">
+const { useState } = React;
+const T = THEMES.paper;
+
+// ─── Document primitives (matched to Dare Engine doc) ────────────────────
+function Masthead() {
+  return (
+    <div style={{
+      borderBottom: `0.5px solid ${T.rule}`, padding: '32px 0 18px',
+      display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+      gap: 24, flexWrap: 'wrap',
+    }}>
+      <Wordmark theme={T} size={28} />
+      <div style={{ display: 'flex', gap: 18, alignItems: 'baseline' }}>
+        <MonoCap color={T.muted} size={10}>iOS BUILD BRIEF</MonoCap>
+        <MonoCap color={T.faint} size={10}>SWIFTUI · SUPABASE · v1.0</MonoCap>
+      </div>
+    </div>
+  );
+}
+
+function SectionHead({ no, label, title }) {
+  return (
+    <div style={{ marginTop: 64, marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
+        <MonoCap color={T.accent} size={10}>§ {no}</MonoCap>
+        <MonoCap color={T.muted} size={10}>{label}</MonoCap>
+      </div>
+      <h2 style={{
+        marginTop: 8, margin: 0,
+        fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 40, lineHeight: 1.05, color: T.ink,
+        letterSpacing: '-0.01em', textWrap: 'pretty',
+      }}>{title}</h2>
+    </div>
+  );
+}
+
+function Lead({ children }) {
+  return (
+    <p style={{
+      fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+      fontSize: 20, lineHeight: 1.4, color: T.ink,
+      margin: '0 0 18px', maxWidth: '36em', textWrap: 'pretty',
+    }}>{children}</p>
+  );
+}
+
+function Body({ children, style = {} }) {
+  return (
+    <p style={{
+      fontFamily: 'DM Sans, sans-serif', fontSize: 14.5, lineHeight: 1.6,
+      color: T.ink, margin: '0 0 14px', maxWidth: '34em', ...style,
+    }}>{children}</p>
+  );
+}
+
+function Subhead({ children }) {
+  return (
+    <h3 style={{
+      margin: '24px 0 10px',
+      fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+      fontWeight: 500, fontSize: 24, color: T.ink, lineHeight: 1.15,
+    }}>{children}</h3>
+  );
+}
+
+function Code({ children, language = 'swift' }) {
+  // The editing layer wraps text children in element wrappers; drill in to the string.
+  let html = children;
+  while (typeof html !== 'string' && html?.props?.children !== undefined) {
+    html = html.props.children;
+  }
+  return <pre className="code" data-lang={language}><code dangerouslySetInnerHTML={{ __html: String(html) }} /></pre>;
+}
+
+function Table({ headers, rows }) {
+  return (
+    <div style={{ marginTop: 12, overflowX: 'auto' }}>
+      <table style={{
+        width: '100%', borderCollapse: 'collapse',
+        fontFamily: 'DM Sans, sans-serif', fontSize: 12.5,
+      }}>
+        <thead>
+          <tr>{headers.map(h => (
+            <th key={h} style={{
+              textAlign: 'left', padding: '8px 10px',
+              borderBottom: `1px solid ${T.rule}`,
+              fontFamily: 'JetBrains Mono, monospace',
+              fontSize: 9, letterSpacing: '0.14em', textTransform: 'uppercase',
+              color: T.muted, fontWeight: 500,
+            }}>{h}</th>
+          ))}</tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>{r.map((c, j) => (
+              <td key={j} style={{
+                padding: '8px 10px', verticalAlign: 'top',
+                borderBottom: `0.5px solid ${T.rule}`, color: T.ink, lineHeight: 1.5,
+                fontFamily: j === 0 ? 'JetBrains Mono, monospace' : 'inherit',
+                fontSize: j === 0 ? 11 : 13,
+              }}>{c}</td>
+            ))}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ─── Hero ────────────────────────────────────────────────────────────────
+function Hero() {
+  return (
+    <div style={{ paddingTop: 28, paddingBottom: 32 }}>
+      <MonoCap color={T.muted} size={10}>§ 00 · OVERVIEW</MonoCap>
+      <h1 style={{
+        margin: '12px 0 0',
+        fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 64, lineHeight: 1, color: T.ink,
+        letterSpacing: '-0.015em', textWrap: 'balance',
+      }}>The build brief. From design to TestFlight, in a straight line.</h1>
+      <div style={{ marginTop: 28, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 30, maxWidth: 800 }}>
+        <Body>
+          This document is the bridge between the design work and a shipped iOS app.
+          It assumes you've read the prototype and The Dare Engine brief — those
+          define <em>what</em> we're building. This defines <em>how</em>: tech stack,
+          design tokens, data model, screen-level specs, AI integration plan,
+          StoreKit setup, and a ticketed build sequence.
+        </Body>
+        <Body>
+          The target is a native SwiftUI app on iOS 17+, backed by Supabase
+          (auth + Postgres + storage + edge functions). All key decisions have
+          a recommendation with a reason. Where a choice is still open, it's marked
+          <strong> open</strong> for the build team to settle in week one.
+        </Body>
+      </div>
+      <div style={{
+        marginTop: 30, paddingTop: 22, borderTop: `0.5px solid ${T.rule}`,
+        display: 'flex', gap: 36, flexWrap: 'wrap',
+      }}>
+        {[
+          { n: '7',   l: 'SPRINTS' },
+          { n: '27',  l: 'TICKETS' },
+          { n: '14',  l: 'WEEKS · SOLO DEV' },
+          { n: 'iOS 17+', l: 'TARGET' },
+        ].map(s => (
+          <div key={s.l}>
+            <div style={{
+              fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontSize: 36, color: T.ink, lineHeight: 1,
+            }}>{s.n}</div>
+            <div style={{ marginTop: 4 }}>
+              <MonoCap color={T.muted} size={9}>{s.l}</MonoCap>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── § 01 Tech Stack ─────────────────────────────────────────────────────
+function TechStack() {
+  return (
+    <div>
+      <SectionHead no="01" label="TECH STACK" title="Decisions, with the reason." />
+      <Lead>Pick now so the engineer doesn't have to relitigate in week one.</Lead>
+      <Table
+        headers={['Layer', 'Choice', 'Why']}
+        rows={[
+          ['Client',         'SwiftUI, iOS 17+',           'Native. iOS-only is the right MVP scope; cross-platform adds 30% effort for a smaller second audience.'],
+          ['Architecture',   'MVVM with @Observable',      'Standard SwiftUI pattern. Avoids overengineering.'],
+          ['Auth',           'Supabase Auth + Apple Sign-In', 'Apple Sign-In required for App Store; Supabase is your existing stack.'],
+          ['Database',       'Supabase Postgres',          'Row-level security per user. JSONB columns for flexible item tags.'],
+          ['Image storage',  'Supabase Storage',           'User-bucketed; signed URLs for photo display.'],
+          ['Server compute', 'Supabase Edge Functions (Deno)', 'For dare composition. Calls Claude API server-side. Keeps API key off the device.'],
+          ['AI · dares',     'Claude Sonnet 4.5',          'Composition quality matters more than latency. Cached per (user, day) so cost is bounded.'],
+          ['AI · tagging',   'Apple Vision + Claude vision', 'Vision (on-device, free, fast) handles category. Claude vision (server, paid) handles color + fabric.'],
+          ['Subscriptions',  'StoreKit 2',                 'Apple-required. Two products: monthly + annual + per-Special-Issue IAPs.'],
+          ['Push',           'APNs via Supabase',          'For daily-dare reminders; optional in v1.'],
+          ['Analytics',      'PostHog or TelemetryDeck',    'Privacy-respecting. Avoid SDKs that fingerprint.'],
+          ['Crash + perf',   'Sentry',                     'Standard. Free tier covers MVP.'],
+        ]}
+      />
+    </div>
+  );
+}
+
+// ─── § 02 Design Tokens ──────────────────────────────────────────────────
+function DesignTokens() {
+  return (
+    <div>
+      <SectionHead no="02" label="DESIGN TOKENS" title="The visual language, as Swift code." />
+      <Lead>Drop these into a <code style={{background: T.card, padding: '1px 4px'}}>DareTokens.swift</code> file. Everything else inherits from these.</Lead>
+
+      <Subhead>Color palette · paper theme (default)</Subhead>
+      <Body>Three themes ship — paper, noir, earth. Paper is default. Each is an extension of <code style={{background: T.card, padding: '1px 4px'}}>Color</code>:</Body>
+      <Code>{`
+<span class="k">import</span> <span class="n">SwiftUI</span>
+
+<span class="k">extension</span> <span class="n">Color</span> {
+    <span class="c">// Paper · default</span>
+    <span class="k">static let</span> dareBg      = <span class="n">Color</span>(hex: <span class="s">"#F2EDE3"</span>)
+    <span class="k">static let</span> dareCard    = <span class="n">Color</span>(hex: <span class="s">"#F8F4EA"</span>)
+    <span class="k">static let</span> dareInk     = <span class="n">Color</span>(hex: <span class="s">"#1A1715"</span>)
+    <span class="k">static let</span> dareMuted   = <span class="n">Color</span>.dareInk.opacity(<span class="s">0.55</span>)
+    <span class="k">static let</span> dareFaint   = <span class="n">Color</span>.dareInk.opacity(<span class="s">0.30</span>)
+    <span class="k">static let</span> dareAccent  = <span class="n">Color</span>(hex: <span class="s">"#B5503A"</span>)  <span class="c">// brick</span>
+    <span class="k">static let</span> dareAccent2 = <span class="n">Color</span>(hex: <span class="s">"#7B8266"</span>)  <span class="c">// sage</span>
+    <span class="k">static let</span> dareRule    = <span class="n">Color</span>.dareInk.opacity(<span class="s">0.15</span>)
+}`}</Code>
+
+      <Subhead>Typography</Subhead>
+      <Body>Three families. Bundle <em>Cormorant Garamond</em>, <em>DM Sans</em>, and <em>JetBrains Mono</em> into the app via UIAppFonts in Info.plist.</Body>
+      <Code>{`
+<span class="k">extension</span> <span class="n">Font</span> {
+    <span class="c">// Editorial headlines · Cormorant Garamond, italic</span>
+    <span class="k">static let</span> dareHero     = <span class="n">Font</span>.custom(<span class="s">"CormorantGaramond-MediumItalic"</span>, size: <span class="s">40</span>)
+    <span class="k">static let</span> dareHeadline = <span class="n">Font</span>.custom(<span class="s">"CormorantGaramond-MediumItalic"</span>, size: <span class="s">32</span>)
+    <span class="k">static let</span> dareTitle    = <span class="n">Font</span>.custom(<span class="s">"CormorantGaramond-Italic"</span>, size: <span class="s">22</span>)
+    <span class="k">static let</span> dareSubhead  = <span class="n">Font</span>.custom(<span class="s">"CormorantGaramond-Italic"</span>, size: <span class="s">17</span>)
+
+    <span class="c">// Body · DM Sans</span>
+    <span class="k">static let</span> dareBody     = <span class="n">Font</span>.custom(<span class="s">"DMSans-Regular"</span>, size: <span class="s">15</span>)
+    <span class="k">static let</span> dareSmall    = <span class="n">Font</span>.custom(<span class="s">"DMSans-Regular"</span>, size: <span class="s">12</span>)
+
+    <span class="c">// Mono · JetBrains Mono · uppercase with .tracking(0.16em equiv)</span>
+    <span class="k">static let</span> dareMono     = <span class="n">Font</span>.custom(<span class="s">"JetBrainsMono-Regular"</span>, size: <span class="s">10</span>)
+    <span class="k">static let</span> dareMonoSm   = <span class="n">Font</span>.custom(<span class="s">"JetBrainsMono-Regular"</span>, size: <span class="s">9</span>)
+}`}</Code>
+
+      <Subhead>Spacing + radii</Subhead>
+      <Body>Tight scale. Don't proliferate values.</Body>
+      <Code>{`
+<span class="k">enum</span> <span class="n">DareSpacing</span> {
+    <span class="k">static let</span> xs:   <span class="n">CGFloat</span> = <span class="s">4</span>
+    <span class="k">static let</span> sm:   <span class="n">CGFloat</span> = <span class="s">8</span>
+    <span class="k">static let</span> md:   <span class="n">CGFloat</span> = <span class="s">14</span>
+    <span class="k">static let</span> lg:   <span class="n">CGFloat</span> = <span class="s">22</span>
+    <span class="k">static let</span> xl:   <span class="n">CGFloat</span> = <span class="s">32</span>
+    <span class="k">static let</span> page: <span class="n">CGFloat</span> = <span class="s">22</span>  <span class="c">// horizontal page padding</span>
+}
+
+<span class="k">enum</span> <span class="n">DareRadius</span> {
+    <span class="k">static let</span> tile:  <span class="n">CGFloat</span> = <span class="s">2</span>
+    <span class="k">static let</span> card:  <span class="n">CGFloat</span> = <span class="s">0</span>   <span class="c">// editorial: square edges</span>
+    <span class="k">static let</span> pill:  <span class="n">CGFloat</span> = <span class="s">999</span> <span class="c">// buttons + chips</span>
+}`}</Code>
+    </div>
+  );
+}
+
+// ─── § 03 Component primitives ───────────────────────────────────────────
+function Primitives() {
+  return (
+    <div>
+      <SectionHead no="03" label="COMPONENT PRIMITIVES" title="Build these first. Everything else composes them." />
+      <Lead>Five views that, once built, make every screen mostly assembly.</Lead>
+
+      <Subhead>1 · Wordmark</Subhead>
+      <Body>The brand. Cormorant Garamond with the period in accent color.</Body>
+      <Code>{`
+<span class="k">struct</span> <span class="n">Wordmark</span>: <span class="n">View</span> {
+    <span class="k">var</span> size: <span class="n">CGFloat</span> = <span class="s">22</span>
+    <span class="k">var</span> body: <span class="k">some</span> <span class="n">View</span> {
+        <span class="n">HStack</span>(spacing: <span class="s">0</span>) {
+            <span class="n">Text</span>(<span class="s">"DARE"</span>)
+                .font(.custom(<span class="s">"CormorantGaramond-SemiBold"</span>, size: size))
+                .tracking(size * <span class="s">0.06</span>)
+                .foregroundColor(.dareInk)
+            <span class="n">Text</span>(<span class="s">"."</span>)
+                .font(.custom(<span class="s">"CormorantGaramond-SemiBold"</span>, size: size))
+                .foregroundColor(.dareAccent)
+        }
+    }
+}`}</Code>
+
+      <Subhead>2 · MonoCap</Subhead>
+      <Body>Uppercase mono with letterspacing. Used everywhere for labels and meta.</Body>
+      <Code>{`
+<span class="k">struct</span> <span class="n">MonoCap</span>: <span class="n">View</span> {
+    <span class="k">let</span> text: <span class="n">String</span>
+    <span class="k">var</span> color: <span class="n">Color</span> = .dareMuted
+    <span class="k">var</span> size: <span class="n">CGFloat</span> = <span class="s">10</span>
+    <span class="k">var</span> body: <span class="k">some</span> <span class="n">View</span> {
+        <span class="n">Text</span>(text.uppercased())
+            .font(.custom(<span class="s">"JetBrainsMono-Regular"</span>, size: size))
+            .tracking(size * <span class="s">0.14</span>)
+            .foregroundColor(color)
+    }
+}`}</Code>
+
+      <Subhead>3 · PillButton</Subhead>
+      <Body>Primary + secondary. Mono label inside, pill shape.</Body>
+      <Code>{`
+<span class="k">struct</span> <span class="n">PillButton</span>: <span class="n">View</span> {
+    <span class="k">let</span> text: <span class="n">String</span>
+    <span class="k">var</span> primary: <span class="n">Bool</span> = <span class="k">false</span>
+    <span class="k">let</span> action: () -> <span class="n">Void</span>
+    <span class="k">var</span> body: <span class="k">some</span> <span class="n">View</span> {
+        <span class="n">Button</span>(action: action) {
+            <span class="n">MonoCap</span>(text: text, color: primary ? .dareBg : .dareInk, size: <span class="s">10</span>)
+                .padding(.horizontal, <span class="s">18</span>)
+                .padding(.vertical, <span class="s">12</span>)
+                .background(primary ? <span class="n">Color</span>.dareInk : <span class="n">Color</span>.clear)
+                .overlay(<span class="n">Capsule</span>().stroke(primary ? <span class="n">Color</span>.clear : <span class="n">Color</span>.dareInk, lineWidth: <span class="s">0.75</span>))
+                .clipShape(<span class="n">Capsule</span>())
+        }
+    }
+}`}</Code>
+
+      <Subhead>4 · ItemTile (placeholder silhouette)</Subhead>
+      <Body>The flat-colored garment placeholder. For checklist-added items (no photo) AND as a thumbnail format everywhere. Shows the swatch as a rounded rect sized by garment type.</Body>
+      <Body>Spec from the React reference: see <code style={{background: T.card, padding: '1px 4px'}}>shared.jsx → SHAPE_DIMS</code>. Each garment shape has a width/height/radius proportion. Generic kind label ("TOP", "PANTS", etc) renders in mono at the center.</Body>
+
+      <Subhead>5 · FlatLay (outfit visualization)</Subhead>
+      <Body>Renders 4-5 ItemTiles in a slightly-rotated 2×2 or 2×3 grid on a cream paper background with a subtle inset shadow. The default outfit visualization. See React reference for exact rotation logic.</Body>
+    </div>
+  );
+}
+
+// ─── § 04 Data model ─────────────────────────────────────────────────────
+function DataModel() {
+  return (
+    <div>
+      <SectionHead no="04" label="DATA MODEL" title="Swift structs + Supabase schema, in lockstep." />
+      <Lead>Use snake_case in the DB, camelCase in Swift. Codable handles the translation via <code>CodingKeys</code>.</Lead>
+
+      <Subhead>Supabase tables</Subhead>
+      <Table
+        headers={['Table', 'Purpose']}
+        rows={[
+          ['users',          'Profile + preferences. Mirrors auth.users.'],
+          ['items',          'Closet inventory. Mix of checklist + photo origins.'],
+          ['outfits',        'Composed outfits — suggested, planned, worn, or dismissed.'],
+          ['dare_history',   'Every dare served to a user, with response.'],
+          ['special_issues', 'Catalog of Special Issue dare packs (purchasable).'],
+          ['user_issues',    'Per-user ownership of Special Issues.'],
+          ['calendar_plans', 'Outfits scheduled to specific dates.'],
+        ]}
+      />
+
+      <Subhead>Swift structs (sketches)</Subhead>
+      <Code>{`
+<span class="k">struct</span> <span class="n">DareItem</span>: <span class="n">Codable</span>, <span class="n">Identifiable</span> {
+    <span class="k">let</span> id: <span class="n">UUID</span>
+    <span class="k">let</span> userId: <span class="n">UUID</span>
+    <span class="k">var</span> name: <span class="n">String</span>           <span class="c">// "Cream silk camisole"</span>
+    <span class="k">var</span> type: <span class="n">ItemType</span>         <span class="c">// .top, .bottom, .dress, .outerwear, .shoes, .bag, .accessory</span>
+    <span class="k">var</span> subtype: <span class="n">String</span>?       <span class="c">// "Knit" · "Trouser" · "Sneaker"</span>
+    <span class="k">var</span> swatch: <span class="n">String</span>         <span class="c">// hex — "#EBE3D2"</span>
+    <span class="k">var</span> photoURL: <span class="n">URL</span>?        <span class="c">// nil if added via checklist</span>
+    <span class="k">var</span> source: <span class="n">ItemSource</span>     <span class="c">// .checklist or .photo</span>
+    <span class="k">var</span> wears: <span class="n">Int</span>
+    <span class="k">var</span> lastWorn: <span class="n">Date</span>?
+    <span class="k">var</span> tags: [<span class="n">String</span>]         <span class="c">// fabric/formality/season — for engine inputs</span>
+    <span class="k">var</span> addedAt: <span class="n">Date</span>
+}
+
+<span class="k">struct</span> <span class="n">Dare</span>: <span class="n">Codable</span>, <span class="n">Identifiable</span> {
+    <span class="k">let</span> id: <span class="n">UUID</span>
+    <span class="k">let</span> prompt: <span class="n">String</span>         <span class="c">// "Silk where you'd put cotton."</span>
+    <span class="k">let</span> family: <span class="n">DareFamily</span>     <span class="c">// .color, .texture, .constraint, .swap, .shape, .reference, .anchor</span>
+    <span class="k">let</span> editorName: <span class="n">String</span>     <span class="c">// "The Quiet Hour"</span>
+    <span class="k">let</span> defense: [<span class="n">String</span>]      <span class="c">// 3 marginalia notes</span>
+    <span class="k">let</span> difficulty: <span class="n">Difficulty</span> <span class="c">// .soft .bold .wild</span>
+    <span class="k">let</span> itemIds: [<span class="n">UUID</span>]      <span class="c">// composed outfit</span>
+    <span class="k">let</span> palette: [<span class="n">String</span>]      <span class="c">// hex colors for swatch row</span>
+    <span class="k">let</span> firstPairing: <span class="n">Bool</span>
+    <span class="k">let</span> composedAt: <span class="n">Date</span>
+}`}</Code>
+
+      <Subhead>Supabase schema (key tables)</Subhead>
+      <Code>{`
+<span class="k">create table</span> items (
+    id            <span class="n">uuid</span>      <span class="k">primary key default</span> gen_random_uuid(),
+    user_id       <span class="n">uuid</span>      <span class="k">not null references</span> auth.users(id) <span class="k">on delete cascade</span>,
+    name          <span class="n">text</span>      <span class="k">not null</span>,
+    type          <span class="n">text</span>      <span class="k">not null</span>, <span class="c">-- enum check below</span>
+    subtype       <span class="n">text</span>,
+    swatch        <span class="n">text</span>      <span class="k">not null</span>,
+    photo_url     <span class="n">text</span>,
+    source        <span class="n">text</span>      <span class="k">not null check</span> (source <span class="k">in</span> (<span class="s">'checklist'</span>, <span class="s">'photo'</span>)),
+    wears         <span class="n">int</span>       <span class="k">not null default</span> <span class="s">0</span>,
+    last_worn     <span class="n">date</span>,
+    tags          <span class="n">jsonb</span>     <span class="k">not null default</span> <span class="s">'[]'</span>,
+    added_at      <span class="n">timestamptz</span> <span class="k">not null default</span> now()
+);
+
+<span class="k">alter table</span> items <span class="k">enable row level security</span>;
+<span class="k">create policy</span> <span class="s">"own items"</span> <span class="k">on</span> items
+    <span class="k">using</span> (auth.uid() = user_id);
+
+<span class="k">create table</span> dare_history (
+    id            <span class="n">uuid</span>      <span class="k">primary key default</span> gen_random_uuid(),
+    user_id       <span class="n">uuid</span>      <span class="k">not null references</span> auth.users(id) <span class="k">on delete cascade</span>,
+    prompt        <span class="n">text</span>      <span class="k">not null</span>,
+    family        <span class="n">text</span>      <span class="k">not null</span>,
+    editor_name   <span class="n">text</span>,
+    defense       <span class="n">jsonb</span>     <span class="k">not null default</span> <span class="s">'[]'</span>,
+    item_ids      <span class="n">uuid</span>[]    <span class="k">not null</span>,
+    difficulty    <span class="n">text</span>      <span class="k">not null</span>,
+    response      <span class="n">text</span>,         <span class="c">-- 'accepted' | 'dismissed' | 'modified' | 'ignored'</span>
+    shown_at      <span class="n">timestamptz</span> <span class="k">not null default</span> now()
+);
+<span class="k">create index on</span> dare_history (user_id, shown_at <span class="k">desc</span>);
+
+<span class="c">-- Plus: outfits, calendar_plans, special_issues, user_issues</span>
+<span class="c">-- (analogous structure with RLS per user_id)</span>`}</Code>
+    </div>
+  );
+}
+
+// ─── § 05 Screen specs ────────────────────────────────────────────────────
+function ScreenSpecs() {
+  return (
+    <div>
+      <SectionHead no="05" label="SCREEN SPECS" title="Each screen, in one breath." />
+      <Lead>Cross-reference the interactive prototype for layout. This lists only the data each screen needs and the key behaviors that aren't obvious.</Lead>
+
+      <Table
+        headers={['Screen', 'Reads', 'Writes', 'Key behavior']}
+        rows={[
+          ['Onboarding · Welcome', '—', 'users.onboarding_mode', 'Three mode cards. Default Mixed.'],
+          ['Onboarding · Category step', 'CHECKLIST_CATEGORIES (static)', 'items (one row per pick or snap)', 'Hybrid: checklist + photo section, both available. Photo capture via AVCaptureSession.'],
+          ['Today\'s Dare', 'dare_history.latest, items where ids in dare', 'dare_history.response on Accept/Dismiss', 'Cache day\'s dare per user. Pre-warm at midnight via cron.'],
+          ['Variations sheet', 'edge function: compose-variations', '—', 'Three different outfits, same prompt. Slide-up modal.'],
+          ['Closet', 'items where user_id', 'items.tags edits inline', 'Filter chips by type. Grid 3-col.'],
+          ['Item detail', 'one item, dare_history where item_ids contains', '—', 'Wear count, last worn. Carousel of dares this piece has met.'],
+          ['Lookbook', 'dare_history where response=accepted, special_issues, user_issues', '—', 'Three tabs: Worn / Firsts / Issues.'],
+          ['Plan / Calendar', 'calendar_plans + items + dare_history (streak)', 'calendar_plans on drop', 'Editable per-day. Streak counter at top.'],
+          ['Stats (within Plan)', 'aggregate over dare_history', '—', 'First pairings / longest streak / untried combos / not-spent.'],
+          ['Subscribe', 'StoreKit products', 'users.subscription_status (via webhook)', 'StoreKit2 sheet. After purchase, RevenueCat or direct StoreKit verification.'],
+          ['Special Issue detail', 'one special_issues row', 'user_issues row on purchase', 'IAP product per issue. Subscribers get free access.'],
+        ]}
+      />
+    </div>
+  );
+}
+
+// ─── § 06 AI Integration ─────────────────────────────────────────────────
+function AIIntegration() {
+  return (
+    <div>
+      <SectionHead no="06" label="AI INTEGRATION" title="Two AI surfaces. Different providers." />
+      <Lead>Keep Claude server-side (Edge Functions). Keep Vision on-device. Never embed an API key in the iOS bundle.</Lead>
+
+      <Subhead>Dare composition · Edge Function</Subhead>
+      <Body>Endpoint: <code style={{background: T.card, padding: '1px 4px'}}>POST /functions/v1/compose-dare</code>.</Body>
+      <Code>{`
+<span class="c">// supabase/functions/compose-dare/index.ts</span>
+<span class="k">import</span> { serve } <span class="k">from</span> <span class="s">"https://deno.land/std/http/server.ts"</span>;
+<span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"https://esm.sh/@supabase/supabase-js@2"</span>;
+<span class="k">import</span> { Anthropic } <span class="k">from</span> <span class="s">"https://esm.sh/@anthropic-ai/sdk@0.30"</span>;
+
+serve(<span class="k">async</span> (req) => {
+    <span class="k">const</span> { user_id, family, occasion, weather } = <span class="k">await</span> req.json();
+
+    <span class="c">// 1. Read user's closet</span>
+    <span class="k">const</span> items = <span class="k">await</span> fetchClosetItems(user_id);
+    <span class="k">const</span> recentDares = <span class="k">await</span> fetchRecentDares(user_id, 14);
+
+    <span class="c">// 2. Apply cadence rules — exclude families used in last 7 days, etc.</span>
+    <span class="k">const</span> eligibleFamilies = applyCadenceRules(family, recentDares);
+
+    <span class="c">// 3. Send to Claude with system prompt = the Dare Engine taxonomy</span>
+    <span class="k">const</span> dare = <span class="k">await</span> claude.messages.create({
+        model: <span class="s">"claude-sonnet-4-5"</span>,
+        system: DARE_ENGINE_SYSTEM_PROMPT,  <span class="c">// the brief, distilled</span>
+        messages: [{ role: <span class="s">"user"</span>, content: composePrompt(items, eligibleFamilies, occasion, weather) }],
+        max_tokens: <span class="s">800</span>,
+    });
+
+    <span class="c">// 4. Verify solution exists, validate item_ids reference user's closet</span>
+    <span class="k">const</span> parsed = validateDare(dare, items);
+
+    <span class="c">// 5. Write to dare_history; return</span>
+    <span class="k">await</span> writeDareHistory(user_id, parsed);
+    <span class="k">return new</span> Response(JSON.stringify(parsed));
+});`}</Code>
+
+      <Subhead>Image tagging · Vision (on-device)</Subhead>
+      <Body>When a user snaps a photo, run on-device first. Free, fast, private. Fall back to Claude vision only when Vision confidence is low.</Body>
+      <Code>{`
+<span class="k">import</span> <span class="n">Vision</span>
+
+<span class="k">func</span> tagPhoto(_ image: <span class="n">UIImage</span>) <span class="k">async throws</span> -> <span class="n">PhotoTags</span> {
+    <span class="k">let</span> request = <span class="n">VNClassifyImageRequest</span>()
+    <span class="k">let</span> handler = <span class="n">VNImageRequestHandler</span>(cgImage: image.cgImage!)
+    <span class="k">try</span> handler.perform([request])
+    <span class="k">let</span> observations = request.results ?? []
+
+    <span class="c">// Map Vision categories to our ItemType + subtype</span>
+    <span class="k">let</span> tags = <span class="n">PhotoTags</span>.from(observations)
+
+    <span class="c">// If confidence is low, escalate to Claude vision via Edge Function</span>
+    <span class="k">if</span> tags.confidence < <span class="s">0.6</span> {
+        <span class="k">return try await</span> claudeVisionTag(image)
+    }
+    <span class="k">return</span> tags
+}`}</Code>
+
+      <Subhead>System prompt sketch</Subhead>
+      <Body>The system prompt for Claude is a distilled version of the Dare Engine brief. Approx 600 tokens. Includes the seven families with constraints, the principles, cadence rules, and an output schema. Versioned in repo at <code style={{background: T.card, padding: '1px 4px'}}>prompts/dare-engine-v1.md</code>.</Body>
+    </div>
+  );
+}
+
+// ─── § 07 Camera + photo flow ────────────────────────────────────────────
+function CameraFlow() {
+  return (
+    <div>
+      <SectionHead no="07" label="CAMERA + PHOTO FLOW" title="From snap to closet, in three seconds." />
+      <Lead>The flow that matters most for retention. Friction here = drop-off.</Lead>
+
+      <Subhead>The flow</Subhead>
+      <Table
+        headers={['Step', 'What happens', 'Stack']}
+        rows={[
+          ['1. Capture',       'User taps shutter in AVCaptureSession viewfinder.',                'AVFoundation'],
+          ['2. Preview + edit','Show captured image, allow crop. Background-remove via Vision\'s VNGeneratePersonSegmentationRequest variants or `removeBackground` (iOS 17).', 'Vision · iOS 17'],
+          ['3. Tag on-device', 'Run VNClassifyImageRequest + dominant color extraction.',           'Vision + CIFilter'],
+          ['4. Confirm',       'Show pre-filled type/subtype/color. User can edit.',                'SwiftUI form'],
+          ['5. Upload',        'Save to Supabase Storage, write items row with photo_url.',         'Supabase Swift SDK'],
+          ['6. Closet',        'Item appears in the closet view.',                                   '—'],
+        ]}
+      />
+
+      <Subhead>Storage layout</Subhead>
+      <Code>{`
+<span class="c">// Bucket: user-photos (private; signed URL access)</span>
+<span class="c">// Path: {user_id}/items/{item_id}.jpg</span>
+
+<span class="k">await</span> supabase.storage
+    .from(<span class="s">"user-photos"</span>)
+    .upload(path: <span class="s">"\\(userId)/items/\\(itemId).jpg"</span>, data: jpegData)`}</Code>
+    </div>
+  );
+}
+
+// ─── § 08 StoreKit ──────────────────────────────────────────────────────
+function StoreKitSpec() {
+  return (
+    <div>
+      <SectionHead no="08" label="STOREKIT · MONETIZATION" title="The conversion mechanics." />
+      <Lead>Free daily dare forever. Subscription unlocks depth + Special Issues.</Lead>
+
+      <Subhead>Products in App Store Connect</Subhead>
+      <Table
+        headers={['Product ID', 'Type', 'Price', 'Description']}
+        rows={[
+          ['dare.sub.monthly',     'Auto-renew subscription', '$4.99/mo',  'DARE+ subscription · monthly'],
+          ['dare.sub.annual',      'Auto-renew subscription', '$39.99/yr', 'DARE+ subscription · annual (2 months free)'],
+          ['dare.sub.founder',     'Non-consumable',          '$99.00',    'Lifetime · Founder\'s Edition (early adopter)'],
+          ['dare.issue.wedding',   'Non-consumable',          '$3.99',     'Special Issue · The Wedding Guest'],
+          ['dare.issue.colorblock','Non-consumable',          '$3.99',     'Special Issue · The Color Block'],
+          ['dare.issue.travel',    'Non-consumable',          '$2.99',     'Special Issue · The Travel'],
+          ['dare.issue.firsts30',  'Non-consumable',          '$5.99',     'Special Issue · 30-Day First-Pairing Challenge'],
+          ['dare.issue.noir',      'Non-consumable',          '$3.99',     'Special Issue · The All-Black'],
+        ]}
+      />
+
+      <Subhead>StoreKit 2 hookup</Subhead>
+      <Code>{`
+<span class="k">import</span> <span class="n">StoreKit</span>
+
+@<span class="n">Observable</span>
+<span class="k">class</span> <span class="n">DareStore</span> {
+    <span class="k">private(set) var</span> products: [<span class="n">Product</span>] = []
+    <span class="k">private(set) var</span> ownedIssueIds: <span class="n">Set</span><<span class="n">String</span>> = []
+    <span class="k">private(set) var</span> hasActiveSubscription: <span class="n">Bool</span> = <span class="k">false</span>
+
+    <span class="k">func</span> loadProducts() <span class="k">async throws</span> {
+        products = <span class="k">try await</span> <span class="n">Product</span>.products(<span class="k">for</span>: <span class="n">DareProductIDs</span>.all)
+    }
+
+    <span class="k">func</span> purchase(_ product: <span class="n">Product</span>) <span class="k">async throws</span> {
+        <span class="k">let</span> result = <span class="k">try await</span> product.purchase()
+        <span class="k">if case</span> .success(<span class="k">let</span> verification) = result,
+           <span class="k">case</span> .verified(<span class="k">let</span> transaction) = verification {
+            <span class="c">// Sync to Supabase via Edge Function</span>
+            <span class="k">try await</span> syncEntitlements(transaction)
+            <span class="k">await</span> transaction.finish()
+        }
+    }
+}`}</Code>
+
+      <Subhead>Entitlement sync</Subhead>
+      <Body>On purchase, send the transaction receipt to a <code style={{background: T.card, padding: '1px 4px'}}>verify-purchase</code> Edge Function. It validates with Apple, then writes user_issues / users.subscription_status. The client polls this on app launch.</Body>
+    </div>
+  );
+}
+
+// ─── § 09 Build sequence + tickets ───────────────────────────────────────
+const TICKETS = [
+  // Sprint 1 — Foundation
+  { sprint: 1, id: 'T-01', title: 'Xcode project · SwiftUI · iOS 17+', estimate: 'S' },
+  { sprint: 1, id: 'T-02', title: 'Supabase project · schema · RLS policies', estimate: 'M' },
+  { sprint: 1, id: 'T-03', title: 'Design tokens (colors / fonts / spacing)', estimate: 'S' },
+  { sprint: 1, id: 'T-04', title: 'Primitives (Wordmark, MonoCap, PillButton, ItemTile, FlatLay)', estimate: 'M' },
+  { sprint: 1, id: 'T-05', title: 'Auth · Apple Sign-In + Supabase Auth', estimate: 'M' },
+  // Sprint 2 — Onboarding
+  { sprint: 2, id: 'T-06', title: 'Welcome / mode picker screen', estimate: 'S' },
+  { sprint: 2, id: 'T-07', title: 'Checklist category screens (×7), hybrid w/ photo section', estimate: 'L' },
+  { sprint: 2, id: 'T-08', title: 'Photo capture · AVCaptureSession + crop + bg-remove', estimate: 'M' },
+  { sprint: 2, id: 'T-09', title: 'Save closet items · Supabase Swift SDK + Storage upload', estimate: 'M' },
+  // Sprint 3 — Core loop
+  { sprint: 3, id: 'T-10', title: 'Closet view + filter chips + grid', estimate: 'M' },
+  { sprint: 3, id: 'T-11', title: 'Item detail view + appears-in carousel', estimate: 'S' },
+  { sprint: 3, id: 'T-12', title: 'Today\'s Dare screen · hardcoded library of 30 dares', estimate: 'M' },
+  { sprint: 3, id: 'T-13', title: 'Variations sheet (slide-up modal)', estimate: 'S' },
+  // Sprint 4 — Calendar + Lookbook
+  { sprint: 4, id: 'T-14', title: 'Plan / Calendar · week view + day picker', estimate: 'M' },
+  { sprint: 4, id: 'T-15', title: 'Lookbook · three tabs (Worn / Firsts / Issues)', estimate: 'S' },
+  { sprint: 4, id: 'T-16', title: 'Stats card · first pairings, streak, untried, unspent', estimate: 'S' },
+  // Sprint 5 — AI
+  { sprint: 5, id: 'T-17', title: 'Edge function · compose-dare · Claude API integration', estimate: 'L' },
+  { sprint: 5, id: 'T-18', title: 'Replace hardcoded dares with engine output', estimate: 'M' },
+  { sprint: 5, id: 'T-19', title: 'Vision framework auto-tagging on photo capture', estimate: 'M' },
+  // Sprint 6 — Monetization
+  { sprint: 6, id: 'T-20', title: 'StoreKit 2 · products + purchase flow', estimate: 'M' },
+  { sprint: 6, id: 'T-21', title: 'Subscribe screen · paywall + Founder option', estimate: 'M' },
+  { sprint: 6, id: 'T-22', title: 'Special Issues · catalog + purchase + ownership sync', estimate: 'L' },
+  // Sprint 7 — Polish + Ship
+  { sprint: 7, id: 'T-23', title: 'Daily-dare push notifications (APNs)', estimate: 'M' },
+  { sprint: 7, id: 'T-24', title: 'Settings · voice preference, profile, sign out', estimate: 'S' },
+  { sprint: 7, id: 'T-25', title: 'Share-your-dare card · ShareLink + custom render', estimate: 'M' },
+  { sprint: 7, id: 'T-26', title: 'TestFlight build · bug bash · accessibility pass', estimate: 'L' },
+  { sprint: 7, id: 'T-27', title: 'App Store submission · screenshots · listing', estimate: 'M' },
+];
+
+function BuildSequence() {
+  const sprints = [...new Set(TICKETS.map(t => t.sprint))];
+  return (
+    <div>
+      <SectionHead no="09" label="BUILD SEQUENCE" title="Twenty-seven tickets. Seven sprints. Fourteen weeks." />
+      <Lead>Solo dev estimate. S/M/L = 0.5d / 1–2d / 3–5d. Adjust for team size; some tickets parallelize easily (auth + onboarding; AI + monetization).</Lead>
+
+      {sprints.map(sn => {
+        const sprintTickets = TICKETS.filter(t => t.sprint === sn);
+        const labels = ['Foundation', 'Onboarding', 'Core loop', 'Calendar + Lookbook', 'AI integration', 'Monetization', 'Polish + ship'];
+        return (
+          <div key={sn} style={{ marginTop: 26, paddingTop: 14, borderTop: `0.5px solid ${T.rule}` }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
+              <span style={{
+                fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontSize: 32, color: T.accent, lineHeight: 1,
+              }}>{String(sn).padStart(2, '0')}</span>
+              <div>
+                <MonoCap color={T.muted} size={9}>SPRINT {sn}</MonoCap>
+                <div style={{
+                  fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                  fontSize: 22, color: T.ink, lineHeight: 1,
+                }}>{labels[sn - 1]}.</div>
+              </div>
+            </div>
+            <div style={{
+              marginTop: 10, display: 'flex', flexDirection: 'column', gap: 2,
+            }}>
+              {sprintTickets.map(t => (
+                <div key={t.id} style={{
+                  display: 'grid', gridTemplateColumns: '60px 1fr 32px',
+                  alignItems: 'baseline', gap: 12,
+                  padding: '6px 0', borderBottom: `0.5px solid ${T.rule}`,
+                }}>
+                  <span style={{
+                    fontFamily: 'JetBrains Mono, monospace', fontSize: 10,
+                    letterSpacing: '0.1em', color: T.muted,
+                  }}>{t.id}</span>
+                  <span style={{
+                    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: T.ink, lineHeight: 1.4,
+                  }}>{t.title}</span>
+                  <span style={{
+                    fontFamily: 'JetBrains Mono, monospace', fontSize: 9,
+                    letterSpacing: '0.14em', color: T.accent, textAlign: 'right',
+                  }}>{t.estimate}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── § 10 Open questions ─────────────────────────────────────────────────
+function OpenQuestions() {
+  return (
+    <div>
+      <SectionHead no="10" label="OPEN QUESTIONS" title="Decisions to settle in week one." />
+      <Lead>Nothing here is blocking. But each is a fork worth deciding before you go too deep.</Lead>
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+        {[
+          ['Apple Sign-In only, or email/password too?', 'Apple-only is cleaner but blocks Android one day. Recommend Apple + magic-link email.'],
+          ['CloudKit fallback for offline?',             'Supabase covers most needs. CloudKit could add iCloud-sync for free if v2 wants cross-device. Defer.'],
+          ['RevenueCat for IAP?',                        'Saves you from writing receipt verification. Adds $0–99/mo. Worth it if you ship Special Issues regularly.'],
+          ['Background-remove tradeoff',                 'iOS 17 removeBackground() works for ~80% of clothing photos. The other 20% need manual touch-up. Acceptable for v1.'],
+          ['Daily-dare timing',                          '7am local? 9am? Or user-set? Recommend default 7am, user-adjustable.'],
+          ['Share-card design',                          'A dedicated ShareLink card with the dare prompt + outfit. Needs a square format for Instagram and a 9:16 for Stories. Spec separately.'],
+          ['Editorial content cadence',                  'Who writes the Special Issues? Founders? Contracted stylists? Built-in to the cost model.'],
+        ].map(([q, a], i) => (
+          <li key={i} style={{
+            padding: '12px 0', borderBottom: `0.5px solid ${T.rule}`,
+            display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 24,
+          }}>
+            <div style={{
+              fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontSize: 18, color: T.ink, lineHeight: 1.2,
+            }}>{q}</div>
+            <div style={{
+              fontFamily: 'DM Sans, sans-serif', fontSize: 13, lineHeight: 1.55, color: T.muted,
+            }}>{a}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ─── Outro ───────────────────────────────────────────────────────────────
+function Outro() {
+  return (
+    <div style={{ marginTop: 80, paddingTop: 28, borderTop: `0.5px solid ${T.rule}` }}>
+      <MonoCap color={T.muted} size={10}>§ 11 · GETTING STARTED</MonoCap>
+      <h2 style={{
+        margin: '8px 0 0', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 32, color: T.ink, lineHeight: 1.1,
+      }}>Day one in Claude Code, in three commands.</h2>
+      <div style={{ marginTop: 18, maxWidth: 720 }}>
+        <Body>
+          With this brief + the prototype + the Dare Engine document, a Claude Code
+          session can scaffold the project in an afternoon:
+        </Body>
+        <Code>{`
+<span class="c"># 1. Open the project folder in Claude Code (this entire export).</span>
+<span class="c"># 2. Prompt:</span>
+
+<span class="s">"Start a new Xcode SwiftUI project called DARE for iOS 17+.
+Use the design tokens defined in § 02 of the iOS Build Brief.
+Build the primitives in § 03 first (Wordmark, MonoCap, PillButton,
+ItemTile, FlatLay), then scaffold ticket T-06 (Welcome screen).
+Reference DARE — Virtual Closet.html for the visual layout.
+Use Supabase Swift SDK and connect to my Supabase project."</span>
+
+<span class="c"># 3. Iterate ticket by ticket. The build sequence in § 09 is the backlog.</span>`}</Code>
+      </div>
+      <div style={{ marginTop: 30, paddingTop: 18, borderTop: `0.5px solid ${T.rule}` }}>
+        <MonoCap color={T.faint} size={9}>DARE. · INTERNAL · iOS BUILD BRIEF · v1.0 · MAY 2026</MonoCap>
+      </div>
+    </div>
+  );
+}
+
+// ─── Document ────────────────────────────────────────────────────────────
+function Doc() {
+  return (
+    <div className="page">
+      <Masthead />
+      <Hero />
+      <TechStack />
+      <DesignTokens />
+      <Primitives />
+      <DataModel />
+      <ScreenSpecs />
+      <AIIntegration />
+      <CameraFlow />
+      <StoreKitSpec />
+      <BuildSequence />
+      <OpenQuestions />
+      <Outro />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Doc />);
+</script>
+</body>
+</html>

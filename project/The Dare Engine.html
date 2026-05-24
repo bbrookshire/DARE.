@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DARE. — The Dare Engine · internal design brief</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  html, body { margin: 0; padding: 0; background: #F2EDE3; font-family: 'DM Sans', system-ui, sans-serif; color: #1A1715; }
+  * { box-sizing: border-box; }
+  .page { max-width: 880px; margin: 0 auto; padding: 0 32px 80px; }
+  @media (max-width: 720px) { .page { padding: 0 22px 60px; } }
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="shared.jsx"></script>
+<script type="text/babel" src="dare.jsx"></script>
+<script type="text/babel" src="the-dare-engine.jsx"></script>
+
+<script type="text/babel">
+const { useState } = React;
+const T = THEMES.paper; // doc uses paper palette
+
+// ─── Document primitives ─────────────────────────────────────────────────
+function Masthead() {
+  return (
+    <div style={{
+      borderBottom: `0.5px solid ${T.rule}`,
+      padding: '32px 0 18px',
+      display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+      gap: 24, flexWrap: 'wrap',
+    }}>
+      <Wordmark theme={T} size={28} />
+      <div style={{ display: 'flex', gap: 18, alignItems: 'baseline' }}>
+        <MonoCap color={T.muted} size={10}>INTERNAL · DESIGN BRIEF</MonoCap>
+        <MonoCap color={T.faint} size={10}>EDITION I · MAY 2026</MonoCap>
+      </div>
+    </div>
+  );
+}
+
+function SectionHead({ no, label, title }) {
+  return (
+    <div style={{ marginTop: 64, marginBottom: 28 }}>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
+        <MonoCap color={T.accent} size={10}>§ {no}</MonoCap>
+        <MonoCap color={T.muted} size={10}>{label}</MonoCap>
+      </div>
+      <h2 style={{
+        marginTop: 8, margin: 0,
+        fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 44, lineHeight: 1.05, color: T.ink,
+        letterSpacing: '-0.01em', textWrap: 'pretty',
+      }}>{title}</h2>
+    </div>
+  );
+}
+
+function Lead({ children }) {
+  return (
+    <p style={{
+      fontFamily: 'Cormorant Garamond, serif',
+      fontStyle: 'italic', fontWeight: 400, fontSize: 22, lineHeight: 1.4,
+      color: T.ink, margin: '0 0 18px', maxWidth: '36em', textWrap: 'pretty',
+    }}>{children}</p>
+  );
+}
+
+function Body({ children, style = {} }) {
+  return (
+    <p style={{
+      fontFamily: 'DM Sans, sans-serif',
+      fontSize: 15, lineHeight: 1.6, color: T.ink,
+      margin: '0 0 14px', maxWidth: '34em',
+      ...style,
+    }}>{children}</p>
+  );
+}
+
+// ─── Hero spread ────────────────────────────────────────────────────────
+function Hero() {
+  return (
+    <div style={{ paddingTop: 28, paddingBottom: 32 }}>
+      <MonoCap color={T.muted} size={10}>§ 00 · THE THESIS</MonoCap>
+      <h1 style={{
+        margin: '12px 0 0',
+        fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 72, lineHeight: 1, color: T.ink,
+        letterSpacing: '-0.015em', textWrap: 'balance',
+      }}>The product is only as good as the dares it generates.</h1>
+      <div style={{ marginTop: 28, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 30, maxWidth: 760 }}>
+        <Body>
+          Every other app in this category is a tool. DARE is an editor. The editor's
+          one job is to hand you a creative challenge each morning from clothes you
+          already own — a challenge that is specific enough to act on, vague enough to
+          surprise, defensible, and provably solvable from your actual closet.
+        </Body>
+        <Body>
+          This document defines what makes a great dare, the seven families they come
+          from, the generation logic per family, the cadence rules that keep them
+          fresh, and the failure modes we have to design through. If engineering
+          builds nothing else from this brief, the product still feels right.
+        </Body>
+      </div>
+      <div style={{
+        marginTop: 30, paddingTop: 22, borderTop: `0.5px solid ${T.rule}`,
+        display: 'flex', gap: 36, flexWrap: 'wrap',
+      }}>
+        {[
+          { n: '7',  l: 'FAMILIES' },
+          { n: '35', l: 'STARTING DARES' },
+          { n: '5',  l: 'CADENCE RULES' },
+          { n: '5',  l: 'FAILURE MODES' },
+        ].map(s => (
+          <div key={s.l}>
+            <div style={{
+              fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontSize: 42, color: T.ink, lineHeight: 1,
+            }}>{s.n}</div>
+            <div style={{ marginTop: 4 }}>
+              <MonoCap color={T.muted} size={9}>{s.l}</MonoCap>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Principles ────────────────────────────────────────────────────────
+function Principles() {
+  return (
+    <div>
+      <SectionHead no="01" label="WHAT MAKES A GREAT DARE" title="Five principles, in order of importance." />
+      <Lead>A dare that fails any of these isn't a dare. It's a recommendation, a chore, or a costume direction.</Lead>
+      <div style={{ marginTop: 28, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+        {PRINCIPLES.map(p => (
+          <div key={p.no} style={{ paddingTop: 18, borderTop: `0.5px solid ${T.rule}` }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+              <span style={{
+                fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontSize: 30, color: T.accent, lineHeight: 1,
+              }}>{p.no}</span>
+              <h3 style={{
+                margin: 0, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontWeight: 500, fontSize: 22, color: T.ink, lineHeight: 1.15,
+              }}>{p.title}</h3>
+            </div>
+            <div style={{
+              marginTop: 10, fontFamily: 'DM Sans, sans-serif',
+              fontSize: 13.5, lineHeight: 1.55, color: T.muted,
+            }}>{p.body}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Taxonomy intro + grid ─────────────────────────────────────────────
+function TaxonomyIntro() {
+  return (
+    <div>
+      <SectionHead no="02" label="THE TAXONOMY" title="Seven families. Every dare belongs to one." />
+      <Lead>
+        Each family is a different angle of attack on the same goal — to defamiliarize
+        what's in the closet. Color, texture, constraint, role-swap, shape, reference,
+        anchor. Together they cover the creative surface area of dressing.
+      </Lead>
+      <div style={{
+        marginTop: 24,
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14,
+      }}>
+        {FAMILIES.map(f => (
+          <a key={f.id} href={`#fam-${f.id}`} style={{
+            textDecoration: 'none', color: 'inherit',
+            background: T.card, padding: '14px 14px',
+            borderLeft: `2px solid ${T.accent}`,
+            boxShadow: 'inset 0 0 0 0.5px rgba(0,0,0,0.04)',
+          }}>
+            <MonoCap color={T.faint} size={9}>§ 02.{f.no}</MonoCap>
+            <div style={{
+              marginTop: 4, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontWeight: 500, fontSize: 22, color: T.ink, lineHeight: 1.1,
+            }}>{f.name}.</div>
+            <div style={{
+              marginTop: 4, fontFamily: 'DM Sans, sans-serif',
+              fontSize: 12, color: T.muted, lineHeight: 1.4,
+            }}>{f.tagline}</div>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Family Spread ─────────────────────────────────────────────────────
+function FamilySpread({ family }) {
+  const outfit = outfitById(family.sampleDareOutfit);
+  return (
+    <div id={`fam-${family.id}`} style={{ marginTop: 56, paddingTop: 32, borderTop: `0.5px solid ${T.rule}` }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
+        <span style={{
+          fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+          fontSize: 56, color: T.accent, lineHeight: 1,
+        }}>{family.no}</span>
+        <div>
+          <MonoCap color={T.muted} size={10}>FAMILY</MonoCap>
+          <h2 style={{
+            margin: 0, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+            fontWeight: 500, fontSize: 40, color: T.ink, lineHeight: 1,
+          }}>{family.name}.</h2>
+        </div>
+      </div>
+
+      <div style={{
+        marginTop: 14, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontSize: 22, color: T.accent, lineHeight: 1.3,
+      }}>{family.tagline}</div>
+
+      <div style={{
+        marginTop: 18, display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 32, alignItems: 'start',
+      }}>
+        {/* Left: description + examples + logic */}
+        <div>
+          <Body style={{ maxWidth: 'none' }}>{family.description}</Body>
+
+          <div style={{ marginTop: 22 }}>
+            <MonoCap color={T.muted} size={10}>EXAMPLE DARES</MonoCap>
+            <ul style={{
+              margin: '8px 0 0', padding: 0, listStyle: 'none',
+              display: 'flex', flexDirection: 'column', gap: 4,
+            }}>
+              {family.examples.map((e, i) => (
+                <li key={i} style={{
+                  display: 'flex', gap: 12, alignItems: 'baseline',
+                  padding: '6px 0', borderBottom: i < family.examples.length - 1 ? `0.5px solid ${T.rule}` : 'none',
+                }}>
+                  <span style={{
+                    fontFamily: 'JetBrains Mono, monospace', fontSize: 9,
+                    color: T.faint, letterSpacing: '0.1em',
+                  }}>{String(i + 1).padStart(2, '0')}</span>
+                  <span style={{
+                    fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                    fontSize: 17, color: T.ink, lineHeight: 1.3, flex: 1,
+                  }}>Today: {e}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div style={{ marginTop: 24, padding: '14px 16px', background: T.card, borderLeft: `2px solid ${T.ink}` }}>
+            <MonoCap color={T.muted} size={9}>GENERATION LOGIC</MonoCap>
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <LogicRow label="READS"  value={family.logic.reads} />
+              <LogicRow label="RULES"  value={family.logic.rules} />
+              <LogicRow label="WRITES" value={family.logic.writes} />
+            </div>
+          </div>
+        </div>
+
+        {/* Right: sample dare card (mini app card) */}
+        <div style={{ position: 'sticky', top: 22 }}>
+          <MonoCap color={T.muted} size={9}>SAMPLE · AS THE USER SEES IT</MonoCap>
+          <div style={{
+            marginTop: 8, background: T.bg, padding: 18,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.06), inset 0 0 0 0.5px rgba(0,0,0,0.05)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottom: `0.5px solid ${T.rule}` }}>
+              <Wordmark theme={T} size={16} />
+              <MonoCap color={T.muted} size={8}>NO. 47</MonoCap>
+            </div>
+            <div style={{ paddingTop: 10 }}>
+              <MonoCap color={T.accent} size={8}>TODAY'S DARE</MonoCap>
+              <div style={{
+                marginTop: 4, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontWeight: 500, fontSize: 26, color: T.ink, lineHeight: 1.05,
+              }}>Today: {family.examples[0].replace(/\.$/, '')}.</div>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <FlatLay outfit={outfit} theme={T} size="small" />
+            </div>
+            <div style={{
+              marginTop: 10, paddingTop: 8, borderTop: `0.5px solid ${T.rule}`,
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            }}>
+              <span style={{
+                fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                fontSize: 12, color: T.ink,
+              }}>a brand-new pairing for you</span>
+              <SwatchRow colors={outfit.palette} size={7} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LogicRow({ label, value }) {
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+      <div style={{ width: 60, flexShrink: 0 }}>
+        <MonoCap color={T.faint} size={8}>{label}</MonoCap>
+      </div>
+      <div style={{
+        fontFamily: 'DM Sans, sans-serif', fontSize: 12.5, lineHeight: 1.5,
+        color: T.muted, flex: 1,
+      }}>{value}</div>
+    </div>
+  );
+}
+
+// ─── Cadence section ───────────────────────────────────────────────────
+function Cadence() {
+  return (
+    <div>
+      <SectionHead no="03" label="CADENCE · ANTI-FATIGUE" title="Rules that keep the dares feeling fresh." />
+      <Lead>The taxonomy is only half. The other half is rhythm. These rules govern which family fires when, and what the system does when a dare lands wrong.</Lead>
+      <div style={{ marginTop: 20 }}>
+        {CADENCE_RULES.map((r, i) => (
+          <div key={i} style={{
+            padding: '14px 0', borderTop: i === 0 ? `0.5px solid ${T.rule}` : 'none',
+            borderBottom: `0.5px solid ${T.rule}`,
+            display: 'grid', gridTemplateColumns: '0.9fr 1.1fr', gap: 24, alignItems: 'baseline',
+          }}>
+            <div style={{
+              fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontWeight: 500, fontSize: 19, color: T.ink, lineHeight: 1.25,
+            }}>{r.rule}</div>
+            <div style={{
+              fontFamily: 'DM Sans, sans-serif', fontSize: 13, lineHeight: 1.55, color: T.muted,
+            }}>{r.why}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Failure modes ─────────────────────────────────────────────────────
+function Failures() {
+  return (
+    <div>
+      <SectionHead no="04" label="FAILURE MODES" title="When the engine has to graciously say less." />
+      <Lead>A bad dare is worse than no dare. Each of these conditions has a designed response.</Lead>
+      <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+        {FAILURE_MODES.map((f, i) => (
+          <div key={i} style={{
+            background: T.card, padding: '16px 16px',
+            boxShadow: 'inset 0 0 0 0.5px rgba(0,0,0,0.04)',
+          }}>
+            <MonoCap color={T.accent} size={9}>WHEN</MonoCap>
+            <div style={{
+              marginTop: 4, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+              fontWeight: 500, fontSize: 19, color: T.ink, lineHeight: 1.2,
+            }}>{f.when}.</div>
+            <div style={{ marginTop: 10 }}>
+              <MonoCap color={T.muted} size={9}>WE DO</MonoCap>
+              <div style={{
+                marginTop: 4, fontFamily: 'DM Sans, sans-serif',
+                fontSize: 13, lineHeight: 1.55, color: T.muted,
+              }}>{f.do}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Live dare generator (interactive closer) ──────────────────────────
+function LiveGenerator() {
+  const [familyId, setFamilyId] = useState(FAMILIES[0].id);
+  const [seed, setSeed] = useState(0);
+
+  const family = FAMILIES.find(f => f.id === familyId);
+  // For the demo, the "generated" dare picks a deterministic example +
+  // matched outfit. In the real engine, this is replaced with the rules
+  // described above.
+  const exampleIdx = seed % family.examples.length;
+  const example = family.examples[exampleIdx];
+  const outfit = outfitById(family.sampleDareOutfit);
+
+  function generate() { setSeed(s => s + 1); }
+
+  return (
+    <div>
+      <SectionHead no="05" label="LIVE · TRY THE ENGINE" title="Pick a family. See a dare." />
+      <Lead>This is a sketch — deterministic, not actually generative. But it shows the surface that the rules above produce.</Lead>
+
+      <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {FAMILIES.map(f => {
+          const active = f.id === familyId;
+          return (
+            <button key={f.id} onClick={() => { setFamilyId(f.id); setSeed(0); }} style={{
+              border: 'none', cursor: 'pointer',
+              background: active ? T.ink : 'transparent',
+              color: active ? T.bg : T.ink,
+              boxShadow: active ? 'none' : `inset 0 0 0 0.5px ${T.rule}`,
+              fontFamily: 'JetBrains Mono, monospace',
+              fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase',
+              padding: '8px 12px', borderRadius: 999,
+            }}>{f.no} · {f.name}</button>
+          );
+        })}
+      </div>
+
+      <div style={{
+        marginTop: 22, padding: '22px 22px', background: T.card,
+        boxShadow: 'inset 0 0 0 0.5px rgba(0,0,0,0.04)',
+        display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 28, alignItems: 'center',
+      }}>
+        <div key={seed} style={{ animation: 'fadeIn 360ms ease' }}>
+          <MonoCap color={T.accent} size={10}>TODAY'S DARE · {family.name.toUpperCase()}</MonoCap>
+          <div style={{
+            marginTop: 8, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+            fontWeight: 500, fontSize: 36, color: T.ink, lineHeight: 1.05,
+          }}>Today: {example}</div>
+          <div style={{
+            marginTop: 10, fontFamily: 'Cormorant Garamond, serif',
+            fontStyle: 'italic', fontSize: 14, color: T.muted, lineHeight: 1.4,
+          }}>Generated from your closet by the {family.name} family.</div>
+          <div style={{ marginTop: 16 }}>
+            <button onClick={generate} style={{
+              border: 'none', cursor: 'pointer',
+              background: T.ink, color: T.bg,
+              fontFamily: 'JetBrains Mono, monospace',
+              fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase',
+              padding: '11px 18px', borderRadius: 999,
+            }}>↻ Generate again</button>
+          </div>
+        </div>
+        <div>
+          <FlatLay outfit={outfit} theme={T} size="medium" />
+        </div>
+      </div>
+
+      <style>{`@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
+    </div>
+  );
+}
+
+// ─── Outro ─────────────────────────────────────────────────────────────
+function Outro() {
+  return (
+    <div style={{ marginTop: 80, paddingTop: 28, borderTop: `0.5px solid ${T.rule}` }}>
+      <MonoCap color={T.muted} size={10}>§ 06 · NEXT</MonoCap>
+      <h2 style={{
+        margin: '8px 0 0', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+        fontWeight: 500, fontSize: 32, color: T.ink, lineHeight: 1.1,
+      }}>If the engine is right, the rest of the product is mostly polish.</h2>
+      <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28, maxWidth: 720 }}>
+        <Body>
+          With the seven families and the cadence rules locked, we can write a backlog of 200+ starting dares
+          before the first user opens the app. The engine then composes them against the user's actual closet —
+          which is where the magic of "this is my dare" comes from.
+        </Body>
+        <Body>
+          Open questions worth pushing on next: the editor's tone-of-voice library (so the same dare can be
+          phrased three ways for the three voices), occasion-driven prompts (weddings, interviews, trips), and
+          the first-dare moment after onboarding.
+        </Body>
+      </div>
+      <div style={{ marginTop: 40, paddingTop: 18, borderTop: `0.5px solid ${T.rule}` }}>
+        <MonoCap color={T.faint} size={9}>DARE. · INTERNAL · EDITION I · MAY 2026</MonoCap>
+      </div>
+    </div>
+  );
+}
+
+// ─── Document ──────────────────────────────────────────────────────────
+function Doc() {
+  return (
+    <div className="page">
+      <Masthead />
+      <Hero />
+      <Principles />
+      <TaxonomyIntro />
+      {FAMILIES.map(f => <FamilySpread key={f.id} family={f} />)}
+      <Cadence />
+      <Failures />
+      <LiveGenerator />
+      <Outro />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Doc />);
+</script>
+</body>
+</html>
